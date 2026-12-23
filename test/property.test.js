@@ -19,7 +19,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { isDeepStrictEqual } from 'node:util'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { mlDsa, fingerprint } from 'kxco-post-quantum'
 import {
   KxcoChain, KxcoChainError,
@@ -126,12 +126,12 @@ function attempt(fn) {
   }
 }
 
-test('the harness fails a property that is false', () => {
-  assert.throws(() => fc.assert(fc.property(fc.integer(), (n) => n + 1 === n), { numRuns: 10 }))
+test('the harness fails a property that is false', async () => {
+  await assert.rejects(fc.assert(fc.property(fc.integer(), (n) => n + 1 === n), { numRuns: 10 }))
 })
 
-test('canonicalize: the same value always gives the same string, whatever order its keys were inserted in, and a `__proto__` key is refused with KxcoChainError', () => {
-  fc.assert(fc.property(json, fc.nat(), (v, turn) => {
+test('canonicalize: the same value always gives the same string, whatever order its keys were inserted in, and a `__proto__` key is refused with KxcoChainError', async () => {
+  await fc.assert(fc.property(json, fc.nat(), (v, turn) => {
     if (hasProto(v)) {
       assert.throws(() => canonicalize(v), KxcoChainError)
       assert.throws(() => canonicalize(reorder(v, turn)), KxcoChainError)
@@ -144,7 +144,7 @@ test('canonicalize: the same value always gives the same string, whatever order 
   }), { numRuns: 500 })
 })
 
-test('canonicalize: a fractional or non-finite number anywhere is refused, never rounded', () => {
+test('canonicalize: a fractional or non-finite number anywhere is refused, never rounded', async () => {
   const bad = fc.oneof(
     fc.double({ noNaN: false }).filter((d) => !Number.isInteger(d)),
     fc.constantFrom(Infinity, -Infinity, NaN),
@@ -152,7 +152,7 @@ test('canonicalize: a fractional or non-finite number anywhere is refused, never
   // A `__proto__` key elsewhere in the value may be reached first, and is
   // refused in its own right.
   const refusal = (value) => (err) => err instanceof TypeError || (hasProto(value) && err instanceof KxcoChainError)
-  fc.assert(fc.property(payload, key, bad, (p, k, n) => {
+  await fc.assert(fc.property(payload, key, bad, (p, k, n) => {
     const inObject = { ...p, [k]: n }
     const inArray = [p, [n]]
     assert.throws(() => canonicalize(inObject), refusal(inObject))
@@ -161,10 +161,10 @@ test('canonicalize: a fractional or non-finite number anywhere is refused, never
   }), { numRuns: 300 })
 })
 
-test('buildSigningMessage: the same inputs always give the same bytes, changing any one input changes them, and an input it cannot sign is refused with KxcoChainError', () => {
+test('buildSigningMessage: the same inputs always give the same bytes, changing any one input changes them, and an input it cannot sign is refused with KxcoChainError', async () => {
   const fields = fc.tuple(headerText, headerText, headerText, timestamp, payload)
   const replacement = fc.tuple(headerText, headerText, headerText, timestamp, payload)
-  fc.assert(fc.property(fields, replacement, fc.integer({ min: 0, max: 4 }), (base, other, which) => {
+  await fc.assert(fc.property(fields, replacement, fc.integer({ min: 0, max: 4 }), (base, other, which) => {
     fc.pre(!isDeepStrictEqual(base[which], other[which]))
     const changed = base.map((f, i) => (i === which ? other[which] : f))
     for (const f of [base, changed]) {
@@ -179,7 +179,7 @@ test('buildSigningMessage: the same inputs always give the same bytes, changing 
   }), { numRuns: 1000 })
 })
 
-test('buildSigningMessage: two different sets of header fields never give the same bytes, even with text moved across a header line', () => {
+test('buildSigningMessage: two different sets of header fields never give the same bytes, even with text moved across a header line', async () => {
   const plain = fc.string({ unit: 'binary-ascii', maxLength: 8 })
   const LABEL = ['\ninstitutionKid: ', '\nnonce: ']
   // Pairs that would join to the same text if a field could carry a line
@@ -200,7 +200,7 @@ test('buildSigningMessage: two different sets of header fields never give the sa
     y[at] = p + v
     return [x, y]
   })
-  fc.assert(fc.property(fc.oneof(shifted, swapped), timestamp, payload, ([x, y], ts, body) => {
+  await fc.assert(fc.property(fc.oneof(shifted, swapped), timestamp, payload, ([x, y], ts, body) => {
     fc.pre(!isDeepStrictEqual(x, y))
     const a = attempt(() => buildSigningMessage(...x, ts, body))
     const b = attempt(() => buildSigningMessage(...y, ts, body))
@@ -246,9 +246,9 @@ test('buildIntent: the signature verifies under the identity\'s public key, and 
   }), RUNS)
 })
 
-test('randomNonce: always 64 lowercase hex characters, and never repeats across the run', () => {
+test('randomNonce: always 64 lowercase hex characters, and never repeats across the run', async () => {
   const seen = new Set()
-  fc.assert(fc.property(fc.integer({ min: 1, max: 50 }), (n) => {
+  await fc.assert(fc.property(fc.integer({ min: 1, max: 50 }), (n) => {
     for (let i = 0; i < n; i++) {
       const nonce = randomNonce()
       if (!/^[0-9a-f]{64}$/.test(nonce) || seen.has(nonce)) return false
@@ -259,7 +259,7 @@ test('randomNonce: always 64 lowercase hex characters, and never repeats across 
   assert.ok(seen.size >= 200)
 })
 
-test('KxcoChain: the constructor refuses bad configuration with KxcoChainError', () => {
+test('KxcoChain: the constructor refuses bad configuration with KxcoChainError', async () => {
   const loopback = 'http://127.0.0.1:8545'
   const hosted = fc.webUrl().filter((u) => !['localhost', '127.0.0.1', '[::1]'].includes(new URL(u).hostname))
   const bad = fc.oneof(
@@ -280,7 +280,7 @@ test('KxcoChain: the constructor refuses bad configuration with KxcoChainError',
     // The same identity in a good configuration is accepted, so a refusal
     // below is about the configuration and not the stand-in.
     assert.equal(new KxcoChain({ relay: loopback, identity: IDENTITY }).relay, loopback)
-    fc.assert(fc.property(bad, ([config, code]) => {
+    await fc.assert(fc.property(bad, ([config, code]) => {
       assert.throws(() => new KxcoChain(config), (err) => err instanceof KxcoChainError && err.code === code)
       return true
     }), { numRuns: 300 })
