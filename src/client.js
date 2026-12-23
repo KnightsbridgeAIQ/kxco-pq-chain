@@ -21,7 +21,7 @@
  * worse than failing.
  */
 
-import { OPERATION_TAGS, authorisingMessage, abiEncode } from './intents-v2.js'
+import { OPERATION_TAGS, authorisingMessage } from './intents-v2.js'
 import { toV2 } from './v2-payload.js'
 import { buildIntent, algForPublicKey, INTENT_ALGS } from './intents.js'
 import { KxcoChainError } from './errors.js'
