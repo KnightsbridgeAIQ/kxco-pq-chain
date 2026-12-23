@@ -261,7 +261,10 @@ test('randomNonce: always 64 lowercase hex characters, and never repeats across 
 
 test('KxcoChain: the constructor refuses bad configuration with KxcoChainError', async () => {
   const loopback = 'http://127.0.0.1:8545'
-  const hosted = fc.webUrl().filter((u) => !['localhost', '127.0.0.1', '[::1]'].includes(new URL(u).hostname))
+  const offMachine = (u) => !['localhost', '127.0.0.1', '[::1]'].includes(new URL(u).hostname)
+  const hosted = fc.webUrl({ validSchemes: ['https'] }).filter(offMachine)
+  // Plain http off this machine would carry the licence in clear text.
+  const plainHosted = fc.webUrl({ validSchemes: ['http'] }).filter(offMachine)
   const bad = fc.oneof(
     fc.constantFrom(null, '', false, 0, NaN).map((relay) => [{ relay, identity: IDENTITY }, 'BAD_CONFIG']),
     fc.oneof(fc.integer(), fc.double(), fc.boolean(), fc.object(), fc.array(fc.webUrl(), { maxLength: 2 }))
@@ -270,6 +273,7 @@ test('KxcoChain: the constructor refuses bad configuration with KxcoChainError',
     fc.string({ unit: 'binary', maxLength: 20 }).filter((h) => h !== 'authorization' && h !== 'x-kxco-licence')
       .map((licenceHeader) => [{ relay: loopback, identity: IDENTITY, licenceHeader }, 'BAD_CONFIG']),
     hosted.map((relay) => [{ relay, identity: IDENTITY }, 'LICENCE_REQUIRED']),
+    plainHosted.map((relay) => [{ relay, identity: IDENTITY }, 'BAD_CONFIG']),
   )
   // A licence in this process's environment would satisfy the hosted case, so
   // it is set aside for the length of the test.

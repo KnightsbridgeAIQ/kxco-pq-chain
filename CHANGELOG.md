@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.5.0 (2026-12-23)
+
+Security hardening.
+
+- **The relay must be https.** The licence key and the signed intents go to the relay, and callers store its answer as proof of a transaction. `KxcoChain` accepted any relay URL, so a relay configured over plain http would send the licence in clear text and let anyone on the path forge the answer. A plain-http relay is now refused with `BAD_CONFIG`, except on the loopback interface (`localhost`, `127.0.0.1`, `[::1]`), where a mock or a local node runs. The default, `https://relay.kxco.ai`, is unaffected.
+
 ## 2.4.5 (2026-12-23)
 
 Code quality. No change to the API or its behaviour.
