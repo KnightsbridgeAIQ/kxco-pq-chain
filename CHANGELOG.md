@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.4.5 (2026-12-23)
+
+Code quality. No change to the API or its behaviour.
+
+- **ESLint in CI.** ESLint 10 with its recommended rules now runs on every push and pull request, before the tests, across `src`, `test` and the scripts (`npm run lint`). Two rules are relaxed on purpose: names starting with `_` mark values kept unused deliberately, and an empty `catch` marks a failure that is expected and changes nothing. Each finding the first run raised is fixed here.
+- **`src/client.js`** no longer imports `abiEncode`, which it never called.
+
 ## 2.4.4 (2026-12-23)
 
 Dependencies. No change to the API or its behaviour.
