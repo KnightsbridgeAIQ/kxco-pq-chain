@@ -47,6 +47,17 @@ function isLoopback(url) {
   }
 }
 
+// The licence key and the signed intents go to the relay, and its answer is
+// stored by callers as proof of a transaction. Over plain http anyone on the
+// path could read the licence and forge that answer, so the relay must be
+// https. Plain http is accepted only on the loopback interface.
+function isSecureRelay(url) {
+  let parsed
+  try { parsed = new URL(url) } catch { return false }
+  if (parsed.protocol === 'https:') return true
+  return parsed.protocol === 'http:' && isLoopback(url)
+}
+
 // Whether a relay verifies on-chain is a property of that relay, so the answer
 // is shared across clients in this process rather than rediscovered by each.
 const DISCOVERY = new Map()
@@ -125,6 +136,12 @@ export class KxcoChain {
   } = {}) {
     if (!relay) throw new KxcoChainError('relay URL is required', { code: 'BAD_CONFIG' })
     if (typeof relay !== 'string') throw new KxcoChainError('relay must be a URL string', { code: 'BAD_CONFIG' })
+    if (!isSecureRelay(relay)) {
+      throw new KxcoChainError(
+        `relay must be an https URL (plain http is accepted only for localhost), got ${relay}`,
+        { code: 'BAD_CONFIG' },
+      )
+    }
     if (!identity) throw new KxcoChainError('identity is required', { code: 'BAD_CONFIG' })
 
     if (licenceHeader !== 'authorization' && licenceHeader !== 'x-kxco-licence') {

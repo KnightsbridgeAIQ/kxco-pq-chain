@@ -107,6 +107,19 @@ test('constructor: a relay that is not a string is refused with BAD_CONFIG', () 
   }
 })
 
+test('constructor: a plain-http relay off this machine is refused with BAD_CONFIG', () => {
+  for (const relay of ['http://relay.kxco.ai', 'http://10.0.0.5:8080', 'ftp://relay.kxco.ai', 'relay.kxco.ai']) {
+    assert.throws(
+      () => new KxcoChain({ relay, identity: mockIdentity, licenceKey: 'kxco_live_x' }),
+      (err) => err instanceof KxcoChainError && err.code === 'BAD_CONFIG' && /https/.test(err.message),
+      relay,
+    )
+  }
+  for (const relay of ['https://relay.kxco.ai', 'http://localhost:8545', 'http://127.0.0.1:3000', 'http://[::1]:3000']) {
+    assert.doesNotThrow(() => new KxcoChain({ relay, identity: mockIdentity, licenceKey: 'kxco_live_x' }), relay)
+  }
+})
+
 // ── registerInstitution ───────────────────────────────────────────────────────
 
 test('registerInstitution: sends correct intent and returns txHash', async () => {
