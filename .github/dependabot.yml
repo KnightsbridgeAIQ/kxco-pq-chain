@@ -18,6 +18,19 @@ updates:
     commit-message:
       prefix: deps
       include: scope
+    # One weekly pull request for routine minor and patch updates. Major
+    # updates, security updates and the cryptographic libraries stay separate,
+    # so each of those is reviewed by itself.
+    groups:
+      npm-dependencies:
+        patterns:
+          - "*"
+        exclude-patterns:
+          - "@noble/*"
+          - "@scure/*"
+        update-types:
+          - minor
+          - patch
 
   # Pin updates for the actions used in our workflows. Dependabot will open
   # PRs proposing newer commit SHAs for actions/checkout etc, so we never
